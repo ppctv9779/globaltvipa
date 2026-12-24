@@ -1,0 +1,53 @@
+name: Build GlobalTV IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: GlobalTV
+        run: xcodegen generate
+
+      - name: Build Unsigned Archive
+        working-directory: GlobalTV
+        run: |
+          xcodebuild clean archive \
+            -project GlobalTV.xcodeproj \
+            -scheme GlobalTV \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/GlobalTV.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+      - name: Package Unsigned IPA
+        working-directory: GlobalTV
+        run: |
+          mkdir -p build/Payload
+          cp -R build/GlobalTV.xcarchive/Products/Applications/GlobalTV.app build/Payload/
+          cd build
+          zip -r GlobalTV.ipa Payload
+
+      - name: Upload GlobalTV.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlobalTV-ipa
+          path: GlobalTV/build/GlobalTV.ipa
+          retention-days: 30
